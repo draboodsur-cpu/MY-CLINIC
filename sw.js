@@ -1,4 +1,4 @@
-const C='clinic-v5';const F=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
+const C='clinic-v6';const F=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
 // Safari refuses to serve a cached response that came through a redirect, so store a clean copy.
 const clean=async r=>r.redirected?new Response(await r.blob(),{status:r.status,statusText:r.statusText,headers:r.headers}):r;
 // Install only when all core files were fetched; otherwise the old version keeps working offline.

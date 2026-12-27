@@ -246,7 +246,9 @@ const PROCS=['Tonsillectomy','Adenoidectomy','Adenotonsillectomy','Myringotomy +
 /* ================= router ================= */
 function go(h){if(location.hash===h)route();else location.hash=h}
 window.addEventListener('hashchange',route);
-let listFilter='all',opTab='up',opHosp='all';
+let listFilter='all',opTab='up',opHosp='all',opType='all';
+const OP_TYPES=[['ade','لحمية ± شفط سوائل'],['ton','لوز ± لحمية'],['sep','سبتوبلاستي'],['myr','شفط سوائل لحاله'],['oth','عمليات أخرى']];
+function opCat(o){const s=String(o.procedure||'').toLowerCase();if(/tonsil|لوز/.test(s))return'ton';if(/adeno|لحمي/.test(s))return'ade';if(/septo|حاجز/.test(s))return'sep';if(/myring|grommet|ventilation|\bvt\b|شفط/.test(s))return'myr';return'oth'}
 function route(){
   const h=location.hash||'#patients';
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',h.startsWith(b.dataset.go)||(b.dataset.go==='#patients'&&h.startsWith('#p/'))));
@@ -270,7 +272,7 @@ function viewPatients(){
   const t=today(),wk=addDays(t,7);
   const todayV=new Set(VIS.filter(v=>v.date===t).map(v=>v.patientId));
   const upOps=OPS.filter(o=>o.status==='open'&&o.date&&o.date>=t&&o.date<=wk).length;
-  const waiting=OPS.filter(o=>o.status==='open'&&!o.date).length;
+  const waiting=OPS.filter(o=>o.status==='open').length;
   $('#view').innerHTML=`<header class="top"><h1>عيادتي</h1></header>
   ${backupBanner()}
   <div class="strip"><div><b>${todayV.size}</b><span>مرضى اليوم</span></div><div><b>${upOps}</b><span>عمليات هالأسبوع</span></div><div><b>${waiting}</b><span>قائمة الانتظار</span></div></div>
@@ -475,7 +477,7 @@ function patientForm(id){
 /* ================= surgeries ================= */
 function opCard(o,showPatient){
   const p=PAT.get(o.patientId)||{name:'(مريض محذوف)'};
-  const st=o.status==='done'?'<span class="tag g">تمت ✓</span>':o.status==='cancelled'?'<span class="tag b">ملغاة</span>':o.date?`<span class="tag">${rel(o.date)}${o.time?' '+esc(o.time):''}</span>`:'<span class="tag w">قائمة انتظار</span>';
+  const st=o.status==='done'?'<span class="tag g">تمت ✓</span>':o.status==='cancelled'?'<span class="tag b">ملغاة</span>':o.date?`<span class="tag">محجوز ${rel(o.date)}${o.time?' '+esc(o.time):''}</span>`:'<span class="tag w">قائمة انتظار</span>';
   const side={r:'يمين',l:'يسار',b:'ثنائي'}[o.side]||'';
   const ck=o.status==='open'?`<div class="chk"><i class="${o.labs?'y':''}">${o.labs?'✓':'○'} تحاليل</i><i class="${o.consent?'y':''}">${o.consent?'✓':'○'} موافقة</i><i class="${o.anes?'y':''}">${o.anes?'✓':'○'} تخدير</i></div>`:'';
   return `<div class="op ${o.priority==='urgent'&&o.status==='open'?'urgent':''}"><div class="oh"><div>${showPatient?`<a href="#p/${o.patientId}" style="color:inherit;text-decoration:none" class="on">${esc(p.name)}</a><div class="od">${[ageNow(p),p.phone].filter(Boolean).map(esc).join(' · ')}</div>`:''}<div class="on" style="${showPatient?'font-weight:600;margin-top:4px':''}">${esc(o.procedure)}${side?' — '+side:''}${o.priority==='urgent'?' <span class="tag b">مستعجل</span>':''}</div><div class="od">${[o.hospital,o.diagnosis,o.anesthesia==='la'?'تخدير موضعي':o.anesthesia==='ga'?'تخدير عام':''].filter(Boolean).map(esc).join(' · ')}</div></div><div>${st}</div></div>
@@ -487,9 +489,13 @@ function viewOps(){
   const t=today();
   const hs=[...new Set(OPS.map(o=>o.hospital).filter(Boolean))];
   const open=OPS.filter(o=>o.status==='open');
-  const cnt={up:open.filter(o=>o.date).length,wait:open.filter(o=>!o.date).length,done:OPS.filter(o=>o.status==='done').length,cancel:OPS.filter(o=>o.status==='cancelled').length};
-  let arr=OPS.filter(o=>opTab==='up'?o.status==='open'&&o.date:opTab==='wait'?o.status==='open'&&!o.date:opTab==='done'?o.status==='done':o.status==='cancelled');
+  const cnt={up:open.filter(o=>o.date).length,wait:open.length,done:OPS.filter(o=>o.status==='done').length,cancel:OPS.filter(o=>o.status==='cancelled').length};
+  let arr=OPS.filter(o=>opTab==='up'?o.status==='open'&&o.date:opTab==='wait'?o.status==='open':opTab==='done'?o.status==='done':o.status==='cancelled');
   if(opHosp!=='all')arr=arr.filter(o=>o.hospital===opHosp);
+  const tc={};for(const o of arr){const c=opCat(o);tc[c]=(tc[c]||0)+1}
+  const allN=arr.length;
+  if(opType!=='all')arr=arr.filter(o=>opCat(o)===opType);
+  const typeChips=`<div class="chips" id="tchips"><button data-t="all" class="${opType==='all'?'on':''}">كل العمليات (${allN})</button>${OP_TYPES.map(([k,l])=>`<button data-t="${k}" class="${opType===k?'on':''}">${l} (${tc[k]||0})</button>`).join('')}</div>`;
   let body='';
   if(opTab==='up'){
     arr.sort((a,b)=>a.date.localeCompare(b.date)||String(a.time||'').localeCompare(String(b.time||'')));
@@ -503,10 +509,12 @@ function viewOps(){
   $('#view').innerHTML=`<header class="top"><h1>قائمة العمليات</h1></header>
   ${segHTML('optab',[['up',`القادمة (${cnt.up})`],['wait',`الانتظار (${cnt.wait})`],['done',`المنجزة (${cnt.done})`],['cancel',`الملغاة (${cnt.cancel})`]],opTab)}
   ${hs.length>1?`<div class="chips"><button data-h="all" class="${opHosp==='all'?'on':''}">كل المستشفيات</button>${hs.map(h=>`<button data-h="${esc(h)}" class="${opHosp===h?'on':''}">${esc(h)}</button>`).join('')}</div>`:''}
+  ${typeChips}
   ${body||`<div class="empty">${opTab==='up'?'ما في عمليات مجدولة.':opTab==='wait'?'قائمة الانتظار فاضية.':opTab==='done'?'لسا ما في عمليات منجزة.':'ما في عمليات ملغاة.'}</div>`}
-  ${opTab==='wait'&&arr.length?'<p class="note">العمليات بدون تاريخ بتظهر هون. حدّد لها تاريخ من «تعديل / تأجيل» بتنتقل للقادمة.</p>':''}`;
+  ${opTab==='wait'&&arr.length?'<p class="note">كل العمليات اللي لسا ما انعملت بتضل هون، من الأقدم للأحدث. اللي إلها تاريخ مكتوب عليها «محجوز» وبتظهر كمان بالقادمة.</p>':''}`;
   wireSeg($('#view'),(n,v)=>{opTab=v;viewOps()});
   document.querySelectorAll('.chips [data-h]').forEach(b=>b.onclick=()=>{opHosp=b.dataset.h;viewOps()});
+  document.querySelectorAll('#tchips [data-t]').forEach(b=>b.onclick=()=>{opType=b.dataset.t;viewOps()});
 }
 function pickPatientForOp(){
   openSheet('حجز عملية — اختر المريض',`<input class="search" id="pq" placeholder="ابحث بالاسم أو الجوال…" autocomplete="off"><div id="pres" style="margin-top:10px"></div><p class="note">إذا المريض جديد، سجّله أول من «المرضى»، أو اضغط هون: <button class="btn sm" id="newP">+ مريض جديد</button></p>`);
