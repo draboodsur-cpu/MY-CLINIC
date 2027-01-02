@@ -477,20 +477,20 @@ function patientForm(id){
 /* ================= surgeries ================= */
 function opCard(o,showPatient){
   const p=PAT.get(o.patientId)||{name:'(مريض محذوف)'};
-  const st=o.status==='done'?'<span class="tag g">تمت ✓</span>':o.status==='cancelled'?'<span class="tag b">ملغاة</span>':o.date?`<span class="tag">محجوز ${rel(o.date)}${o.time?' '+esc(o.time):''}</span>`:'<span class="tag w">قائمة انتظار</span>';
+  const st=o.status==='done'?'<span class="tag g">تمت ✓</span>':o.status==='cancelled'?'<span class="tag b">ملغاة</span>':o.status==='noshow'?'<span class="tag b">متغيب</span>':o.date?`<span class="tag">محجوز ${rel(o.date)}${o.time?' '+esc(o.time):''}</span>`:'<span class="tag w">قائمة انتظار</span>';
   const side={r:'يمين',l:'يسار',b:'ثنائي'}[o.side]||'';
   const ck=o.status==='open'?`<div class="chk"><i class="${o.labs?'y':''}">${o.labs?'✓':'○'} تحاليل</i><i class="${o.consent?'y':''}">${o.consent?'✓':'○'} موافقة</i><i class="${o.anes?'y':''}">${o.anes?'✓':'○'} تخدير</i></div>`:'';
   return `<div class="op ${o.priority==='urgent'&&o.status==='open'?'urgent':''}"><div class="oh"><div>${showPatient?`<a href="#p/${o.patientId}" style="color:inherit;text-decoration:none" class="on">${esc(p.name)}</a><div class="od">${[ageNow(p),p.phone].filter(Boolean).map(esc).join(' · ')}</div>`:''}<div class="on" style="${showPatient?'font-weight:600;margin-top:4px':''}">${esc(o.procedure)}${side?' — '+side:''}${o.priority==='urgent'?' <span class="tag b">مستعجل</span>':''}</div><div class="od">${[o.hospital,o.diagnosis,o.anesthesia==='la'?'تخدير موضعي':o.anesthesia==='ga'?'تخدير عام':''].filter(Boolean).map(esc).join(' · ')}</div></div><div>${st}</div></div>
   ${o.notes?`<div class="od" style="margin-top:6px;white-space:pre-wrap">${esc(o.notes)}</div>`:''}
   ${o.status==='done'?`<div class="od" style="margin-top:6px">أُجريت ${fd(o.doneDate)}${o.doneNotes?' — '+esc(o.doneNotes):''}</div>`:''}${ck}
-  <div class="oa noprint">${o.status==='open'?`<button class="btn sm ok" onclick="opDone('${o.id}')">✓ تمت العملية</button>`:''}<button class="btn sm" onclick="opForm({opId:'${o.id}'})">${o.status==='open'?'تعديل / تأجيل':'تعديل'}</button>${o.status==='open'?`<button class="btn sm d" onclick="opCancel('${o.id}')">إلغاء</button>`:o.status==='cancelled'?`<button class="btn sm" onclick="opReopen('${o.id}')">إرجاع للقائمة</button>`:''}</div></div>`;
+  <div class="oa noprint">${o.status==='open'?`<button class="btn sm ok" onclick="opDone('${o.id}')">✓ تمت العملية</button>`:''}<button class="btn sm" onclick="opForm({opId:'${o.id}'})">${o.status==='open'?'تعديل / تأجيل':'تعديل'}</button>${o.status==='open'?`<button class="btn sm d" onclick="opNoShow('${o.id}')">ما إجا</button><button class="btn sm d" onclick="opCancel('${o.id}')">إلغاء</button>`:o.status==='cancelled'||o.status==='noshow'?`<button class="btn sm" onclick="opReopen('${o.id}')">إرجاع للقائمة</button>`:''}</div></div>`;
 }
 function viewOps(){
   const t=today();
   const hs=[...new Set(OPS.map(o=>o.hospital).filter(Boolean))];
   const open=OPS.filter(o=>o.status==='open');
-  const cnt={up:open.filter(o=>o.date).length,wait:open.length,done:OPS.filter(o=>o.status==='done').length,cancel:OPS.filter(o=>o.status==='cancelled').length};
-  let arr=OPS.filter(o=>opTab==='up'?o.status==='open'&&o.date:opTab==='wait'?o.status==='open':opTab==='done'?o.status==='done':o.status==='cancelled');
+  const cnt={up:open.filter(o=>o.date).length,wait:open.length,done:OPS.filter(o=>o.status==='done').length,cancel:OPS.filter(o=>o.status==='cancelled').length,noshow:OPS.filter(o=>o.status==='noshow').length};
+  let arr=OPS.filter(o=>opTab==='up'?o.status==='open'&&o.date:opTab==='wait'?o.status==='open':opTab==='done'?o.status==='done':opTab==='noshow'?o.status==='noshow':o.status==='cancelled');
   if(opHosp!=='all')arr=arr.filter(o=>o.hospital===opHosp);
   const tc={};for(const o of arr){const c=opCat(o);tc[c]=(tc[c]||0)+1}
   const allN=arr.length;
@@ -507,10 +507,10 @@ function viewOps(){
     body=arr.map(o=>opCard(o,true)).join('');
   }
   $('#view').innerHTML=`<header class="top"><h1>قائمة العمليات</h1></header>
-  ${segHTML('optab',[['up',`القادمة (${cnt.up})`],['wait',`الانتظار (${cnt.wait})`],['done',`المنجزة (${cnt.done})`],['cancel',`الملغاة (${cnt.cancel})`]],opTab)}
+  ${segHTML('optab',[['up',`القادمة (${cnt.up})`],['wait',`الانتظار (${cnt.wait})`],['done',`المنجزة (${cnt.done})`],['noshow',`المتغيبين (${cnt.noshow})`],['cancel',`الملغاة (${cnt.cancel})`]],opTab)}
   ${hs.length>1?`<div class="chips"><button data-h="all" class="${opHosp==='all'?'on':''}">كل المستشفيات</button>${hs.map(h=>`<button data-h="${esc(h)}" class="${opHosp===h?'on':''}">${esc(h)}</button>`).join('')}</div>`:''}
   ${typeChips}
-  ${body||`<div class="empty">${opTab==='up'?'ما في عمليات مجدولة.':opTab==='wait'?'قائمة الانتظار فاضية.':opTab==='done'?'لسا ما في عمليات منجزة.':'ما في عمليات ملغاة.'}</div>`}
+  ${body||`<div class="empty">${opTab==='up'?'ما في عمليات مجدولة.':opTab==='wait'?'قائمة الانتظار فاضية.':opTab==='done'?'لسا ما في عمليات منجزة.':opTab==='noshow'?'ما في متغيبين.':'ما في عمليات ملغاة.'}</div>`}
   ${opTab==='wait'&&arr.length?'<p class="note">كل العمليات اللي لسا ما انعملت بتضل هون، من الأقدم للأحدث. اللي إلها تاريخ مكتوب عليها «محجوز» وبتظهر كمان بالقادمة.</p>':''}`;
   wireSeg($('#view'),(n,v)=>{opTab=v;viewOps()});
   document.querySelectorAll('.chips [data-h]').forEach(b=>b.onclick=()=>{opHosp=b.dataset.h;viewOps()});
@@ -559,6 +559,7 @@ function opDone(id){
     if(f.fu.value)o.doneNotes=(o.doneNotes?o.doneNotes+' — ':'')+'مراجعة '+fd(f.fu.value);
     await saveOp(o);closeSheet();toast('تسجّلت العملية كمنجزة');route()};
 }
+async function opNoShow(id){const o=OPS.find(x=>x.id===id);if(!confirm('المريض ما إجا؟ بينتقل لقائمة المتغيبين.'))return;o.noShowDate=o.date||today();o.notes=(o.notes?o.notes+'\n':'')+'ما حضر'+(o.date?' يوم '+fd(o.date):'');o.status='noshow';o.date='';await saveOp(o);toast('انتقل للمتغيبين');route()}
 async function opCancel(id){const o=OPS.find(x=>x.id===id);const r=prompt('سبب الإلغاء (اختياري):','');if(r===null)return;o.status='cancelled';o.cancelReason=r;if(r)o.notes=(o.notes?o.notes+'\n':'')+'سبب الإلغاء: '+r;await saveOp(o);toast('انلغت');route()}
 async function opReopen(id){const o=OPS.find(x=>x.id===id);o.status='open';await saveOp(o);toast('رجعت للقائمة');route()}
 async function shareDay(d){
@@ -628,7 +629,7 @@ async function exportCSV(){
   const r1=[['رقم الملف','الاسم','العمر','الجنس','الجوال','الهوية','تاريخ الزيارة','نوع الزيارة','المكان','الشكوى','الفحص','التشخيص','العلاج','الفحوصات','ملاحظات']];
   for(const v of [...VIS].sort((a,b)=>a.date.localeCompare(b.date))){const p=PAT.get(v.patientId)||{};r1.push([p.no,p.name,ageNow(p),p.sex==='m'?'ذكر':p.sex==='f'?'أنثى':'',p.phone,p.nid,v.date,v.type==='first'?'أول زيارة':'مراجعة',v.place,v.complaint,v.exam,v.diagnosis,v.treatment,(v.inv||[]).map(i=>`${i.kind||INV[i.cat]?.n}${i.right?' R: '+i.right:''}${i.left?' L: '+i.left:''}${i.result?' — '+i.result:''}`).join(' | '),v.notes])}
   const r2=[['الاسم','الجوال','العملية','الجهة','التشخيص','المستشفى','التاريخ','الوقت','الأولوية','الحالة','تاريخ الإنجاز','ملاحظات']];
-  for(const o of OPS){const p=PAT.get(o.patientId)||{};r2.push([p.name,p.phone,o.procedure,side[o.side]||'',o.diagnosis,o.hospital,o.date,o.time,o.priority==='urgent'?'مستعجل':'عادي',{open:o.date?'مجدولة':'انتظار',done:'تمت',cancelled:'ملغاة'}[o.status],o.doneDate,[o.notes,o.doneNotes].filter(Boolean).join(' — ')])}
+  for(const o of OPS){const p=PAT.get(o.patientId)||{};r2.push([p.name,p.phone,o.procedure,side[o.side]||'',o.diagnosis,o.hospital,o.date,o.time,o.priority==='urgent'?'مستعجل':'عادي',{open:o.date?'مجدولة':'انتظار',done:'تمت',cancelled:'ملغاة',noshow:'متغيب'}[o.status],o.doneDate,[o.notes,o.doneNotes].filter(Boolean).join(' — ')])}
   const mk=(rows,n)=>new File(['\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],n,{type:'text/csv'});
   const fs=[mk(r1,`patients-visits-${today()}.csv`),mk(r2,`surgeries-${today()}.csv`)];
   if(navigator.canShare&&navigator.canShare({files:fs})){try{await navigator.share({files:fs});return}catch(e){if(e.name==='AbortError')return}}
